@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block page_title %}연습문제{% endblock %}
+{% block title %}{{ cert.title }} 기출·연습문제 · CertLog{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('certification_detail', cert_id=cert.cert_id) }}">← {{ cert.title }} 안내</a></p>
+<section class="hero"><span class="pill">{{ cert.code }}</span><h1>{{ cert.title }} 기출·연습문제</h1><p>아래 문항은 학습 확인용 연습문제입니다. 공식 기출 자료는 시행기관 공고에서 확인해 주세요.</p></section>
+<section class="panel"><h2>연습문제</h2>
+<article class="question"><h3>문제 1. 시험 준비 계획</h3><p>시험 범위를 확인한 뒤 기출 유형을 반복 학습하는 가장 적절한 순서는 무엇인가요?</p><details><summary>정답 및 해설 보기</summary><p>출제 기준과 시험 안내를 먼저 확인하고, 영역별 개념 학습 후 기출 유형을 풀며 오답을 복습합니다.</p></details></article>
+<article class="question"><h3>문제 2. 오답 복습</h3><p>틀린 문제를 다시 풀 때 가장 도움이 되는 방법은 무엇인가요?</p><details><summary>정답 및 해설 보기</summary><p>정답만 외우기보다 오답 원인과 관련 개념을 기록하고, 일정 간격을 두고 다시 풀어봅니다.</p></details></article>
+<p class="muted">공식 기출 문항을 제공하는 페이지가 아니라 기본 연습 예시입니다.</p></section>
+{% endblock %}

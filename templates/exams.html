@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}시험 접수 · CertLog{% endblock %}
+{% block page_title %}시험 접수{% endblock %}
+{% block content %}
+<section class="page-heading"><div><span class="section-kicker">시험 일정 검색</span><h1>시험 접수</h1><p>자격증과 일정을 비교하고 원하는 시험에 접수하세요.</p></div><span class="result-count">{{ total }}개 일정</span></section>
+<form class="panel form-row exam-filters" method="get">
+  <div><label for="cert_id">자격증</label><select id="cert_id" name="cert_id"><option value="">전체</option>{% for cert in certifications %}<option value="{{ cert.cert_id }}" {% if selected_cert_id == cert.cert_id %}selected{% endif %}>{{ cert.title }}</option>{% endfor %}</select></div>
+  <div><label for="start_date">이 날짜 이후</label><input id="start_date" type="date" name="start_date" value="{{ start_date }}"></div>
+  <div><label for="sort">정렬</label><select id="sort" name="sort"><option value="date_asc" {% if sort == 'date_asc' %}selected{% endif %}>날짜 빠른 순</option><option value="date_desc" {% if sort == 'date_desc' %}selected{% endif %}>날짜 늦은 순</option><option value="title" {% if sort == 'title' %}selected{% endif %}>자격증 이름 순</option><option value="seats" {% if sort == 'seats' %}selected{% endif %}>잔여 좌석 많은 순</option></select></div>
+  <button type="submit">일정 찾기</button>
+</form>
+<div class="panel schedule-panel"><div class="table-wrap"><table><thead><tr><th>자격증</th><th>일시</th><th>접수 기간</th><th>시험장</th><th>정원</th><th>접수</th></tr></thead><tbody>
+{% for exam in exams %}<tr>
+  <td>{{ exam.title }}</td><td>{{ exam.start_time }}</td><td>{{ exam.reg_start_date }} ~ {{ exam.reg_end_date }}</td><td>{{ exam.venue_name }}<div class="muted">{{ exam.venue_address }}</div></td>
+  <td>{{ exam.current_seats }}/{{ exam.max_capacity }}</td><td>
+    <form method="post" action="{{ url_for('exam_signup', exam_id=exam.exam_id) }}"><button type="submit">접수</button></form>
+  </td>
+</tr>{% else %}<tr><td colspan="6">조건에 맞는 시험이 없습니다.</td></tr>{% endfor %}
+</tbody></table></div><p class="pagination-summary">{{ page }} / {{ pages }} 페이지</p></div>
+<nav class="pagination">
+  {% if page > 1 %}<a href="{{ url_for('exams_page', cert_id=selected_cert_id, start_date=start_date, sort=sort, page=page-1) }}">이전</a>{% endif %}
+  {% if page < pages %}<a href="{{ url_for('exams_page', cert_id=selected_cert_id, start_date=start_date, sort=sort, page=page+1) }}">다음</a>{% endif %}
+</nav>
+{% endblock %}

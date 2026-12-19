@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}CertLog · 자격증 일정{% endblock %}
+{% block page_title %}대시보드{% endblock %}
+{% block content %}
+<section class="hero home-hero">
+  <div class="hero-copy">
+    <span class="pill">자격증 관리</span>
+    <h1>자격증 준비부터<br>취득 확인까지.</h1>
+    <p>종목을 찾고, 시험을 신청하고, 합격 기록까지 한곳에서 관리하세요.</p>
+    <a class="button" href="{{ url_for('exams_page') }}">시험 접수 시작하기 <span aria-hidden="true">↗</span></a>
+  </div>
+  {% if exams %}{% set next_exam = exams[0] %}
+  <aside class="hero-next" aria-label="가장 가까운 접수 일정">
+    <div class="hero-next-label">다가오는 시험</div>
+    <h2>{{ next_exam.title }}</h2>
+    <p>{{ next_exam.venue_name }}{% if next_exam.venue_address %} · {{ next_exam.venue_address }}{% endif %}</p>
+    <div class="hero-next-meta"><span>{{ next_exam.exam_date }}</span><span>잔여 {{ next_exam.max_capacity - next_exam.current_seats }}석</span></div>
+    <a class="hero-next-link" href="{{ url_for('exams_page') }}">일정 자세히 보기 <span aria-hidden="true">↗</span></a>
+  </aside>
+  {% else %}<aside class="hero-next"><div class="hero-next-label">CERTLOG</div><h2>준비를 시작해 보세요</h2><p>관심 있는 자격증과 시험 일정을 찾아볼 수 있습니다.</p><a class="hero-next-link" href="{{ url_for('certifications_page') }}">자격증 둘러보기 <span aria-hidden="true">↗</span></a></aside>{% endif %}
+</section>
+<section class="service-section" aria-label="주요 서비스">
+  <div class="section-heading"><div><span class="section-kicker">빠른 메뉴</span><h2>무엇을 도와드릴까요?</h2></div><p>자주 찾는 기능을 바로 이용하세요.</p></div>
+  <div class="service-strip">
+    <a class="service-card service-primary" href="{{ url_for('exams_page') }}"><span class="service-number">01 / APPLY</span><strong>시험 접수</strong><span class="service-description">시험 일정과 고사장을 확인하고 접수하세요.</span><span class="service-arrow" aria-hidden="true">↗</span></a>
+    <a class="service-card service-blue" href="{{ url_for('certifications_page') }}"><span class="service-number">02 / EXPLORE</span><strong>자격증 찾기</strong><span class="service-description">종목별 안내와 시험 정보를 살펴보세요.</span><span class="service-arrow" aria-hidden="true">↗</span></a>
+    <a class="service-card service-light" href="{% if session.get('user') %}{{ url_for('my_page') }}{% else %}{{ url_for('login') }}{% endif %}"><span class="service-number">03 / RESULTS</span><strong>합격·취득 확인</strong><span class="service-description">성적과 취득 자격증을 한곳에서 확인하세요.</span><span class="service-arrow" aria-hidden="true">↗</span></a>
+  </div>
+</section>
+<section class="panel">
+  <div class="section-heading"><div><span class="section-kicker">시험 일정</span><h2>다가오는 시험</h2></div><a class="text-link" href="{{ url_for('exams_page') }}">전체 일정 보기 ↗</a></div>
+  {% if exams %}<div class="table-wrap"><table><thead><tr><th>자격증</th><th>시험일</th><th>결과 발표일</th><th>접수 기간</th><th>시험장</th><th>잔여 좌석</th></tr></thead><tbody>
+    {% for exam in exams %}<tr><td>{{ exam.title }}</td><td>{{ exam.exam_date }}</td><td>{{ exam.result_announce_date or '미정' }}</td><td>{{ exam.reg_start_date }} ~ {{ exam.reg_end_date }}</td><td>{{ exam.venue_name }}</td><td>{{ exam.current_seats }}/{{ exam.max_capacity }}</td></tr>{% endfor %}
+  </tbody></table></div>{% else %}<p>현재 접수 가능한 시험이 없습니다.</p>{% endif %}
+</section>
+<section class="panel" id="exam-calendar">
+  <div class="calendar-head">
+    <div class="calendar-nav">
+      <a aria-label="이전 달" href="{{ url_for('index', year=previous_year, month=previous_month) }}#exam-calendar">&lt;</a>
+      <h2>{{ calendar_year }}년 {{ '%02d'|format(calendar_month) }}월</h2>
+      <a aria-label="다음 달" href="{{ url_for('index', year=next_year, month=next_month) }}#exam-calendar">&gt;</a>
+    </div>
+  </div>
+  <div class="calendar-actions"><a class="button secondary" href="{{ url_for('index') }}#exam-calendar">오늘</a></div>
+  <div class="calendar-grid" role="grid" aria-label="월간 시험 일정">
+    {% for label in ['일', '월', '화', '수', '목', '금', '토'] %}<div class="calendar-day calendar-label {% if loop.first %}weekday-sunday{% elif loop.last %}weekday-saturday{% endif %}">{{ label }}</div>{% endfor %}
+    {% for week in month_calendar %}{% for cell in week %}
+      <div class="calendar-day {% if not cell.in_month %}outside{% endif %} {% if cell.holiday %}holiday-day{% elif cell.is_sunday %}sunday{% elif cell.is_saturday %}saturday{% endif %}" role="gridcell" {% if cell.holiday %}title="{{ cell.holiday }}"{% endif %}>
+        <strong>{{ cell.date.day }}</strong>{% if cell.holiday %}<span class="calendar-holiday">{{ cell.holiday }}</span>{% endif %}
+        {% for event in cell.events %}
+          <a class="calendar-event {% if event.kind == '결과 발표' %}result{% endif %}" href="{{ url_for('certification_detail', cert_id=event.cert_id) }}" title="{{ event.title }} · {{ event.kind }}">
+            {{ event.kind }} · {{ event.title }}{% if event.kind == '시험' and event.status == 'OPEN' %} (접수중){% endif %}
+          </a>
+        {% endfor %}
+      </div>
+    {% endfor %}{% endfor %}
+  </div>
+</section>
+<section class="panel" id="certifications">
+  <h2>자격증 종목</h2>
+  {% if certifications %}<div class="grid">
+    {% for cert in certifications %}<article class="card">
+      <span class="pill">{{ cert.code }}</span><h3><a class="cert-title-link" href="{{ url_for('certification_detail', cert_id=cert.cert_id) }}">{{ cert.title }}</a></h3>
+      <p>{{ cert.description or '자격증 설명이 등록되지 않았습니다.' }}</p>
+      <div class="muted">발급기관: {{ cert.issuer or '미등록' }}</div>
+      <div class="muted">합격 기준: {{ cert.pass_score }}점</div>
+    </article>{% endfor %}
+  </div>{% else %}<p>등록된 자격증이 없습니다.</p>{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}수료증 관리 · CertLog{% endblock %}
+{% block page_title %}취득 자격증{% endblock %}
+{% block content %}
+<h1>수료증 관리</h1><p>합격한 자격증의 취득 기록입니다.</p>
+<section class="grid">{% for cert in certificates %}<article class="card"><span class="pill">취득 완료</span><h2>{{ cert.title }}</h2><p>{{ cert.issuer or '발급기관 미등록' }}</p><div class="muted">취득일 {{ cert.acquired_date }} · 합격 점수 {{ cert.score }}점</div></article>{% else %}<article class="card"><h2>아직 등록된 수료증이 없습니다</h2><p>시험 성적에서 합격이 확인되면 이곳에 취득 내역이 표시됩니다.</p></article>{% endfor %}</section>
+{% endblock %}

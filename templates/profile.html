@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}회원정보 · CertLog{% endblock %}
+{% block page_title %}회원정보{% endblock %}
+{% block content %}
+<section class="panel" style="max-width:560px;margin:20px auto">
+  <h1>회원정보 수정</h1>
+  <form method="post">
+    <label for="name">이름</label><input id="name" name="name" value="{{ user.name }}" required maxlength="50">
+    <label for="email">이메일</label><input id="email" name="email" type="email" value="{{ user.email }}" required maxlength="100">
+    <label for="password">새 비밀번호 (변경할 때만 입력)</label><input id="password" name="password" type="password" minlength="8" autocomplete="new-password">
+    <p><button type="submit">변경 저장</button></p>
+  </form>
+</section>
+{% endblock %}

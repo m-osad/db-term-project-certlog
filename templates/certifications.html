@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}자격증 안내 · CertLog{% endblock %}
+{% block page_title %}자격증 안내{% endblock %}
+{% block content %}
+<section class="page-heading"><div><span class="section-kicker">자격 정보 탐색</span><h1>자격증 안내</h1><p>종목별 시험 정보와 준비 안내를 확인하세요.</p></div><span class="result-count">{{ certifications|length }}개 종목</span></section>
+<form class="panel form-row certification-search" method="get"><div><label for="q">자격증 검색</label><input id="q" name="q" value="{{ query }}" placeholder="이름, 코드, 설명"></div><button>검색</button></form>
+{% if certifications %}<section class="grid certification-grid">
+  {% for cert in certifications %}<a class="card cert-card" href="{{ url_for('certification_detail', cert_id=cert.cert_id) }}">
+    <span class="cert-code">{{ cert.code }}</span>
+    <h2>{{ cert.title }}</h2>
+    <p>{{ cert.description or '자격증 설명이 등록되지 않았습니다.' }}</p>
+    <div class="cert-card-footer"><span>{{ cert.issuer or '발급기관 미등록' }}</span><strong>합격 기준 {{ cert.pass_score }}점</strong><span class="cert-arrow" aria-hidden="true">↗</span></div>
+  </a>{% endfor %}
+</section>{% else %}<p>등록된 자격증이 없습니다.</p>{% endif %}
+{% endblock %}

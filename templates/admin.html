@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block page_title %}관리자{% endblock %}
+{% block title %}관리자 · CertLog{% endblock %}
+{% block content %}
+<h1>관리자</h1><p>자격증, 시험장, 시험 일정과 전체 접수 내역을 관리합니다.</p>
+
+<section class="panel"><h2>자격증 관리</h2>
+<form class="form-row" method="post" action="{{ url_for('admin_certifications') }}">
+  <input type="hidden" name="action" value="create">
+  <div><label>코드</label><input name="code" required maxlength="30"></div><div><label>자격증명</label><input name="title" required maxlength="100"></div>
+  <div><label>발급기관</label><input name="issuer" maxlength="100"></div><div><label>합격 점수</label><input name="pass_score" type="number" min="0" max="100" value="60" required></div>
+  <div><label>요약 설명</label><input name="description"></div><div><label>상세 안내</label><textarea name="exam_guide" rows="3"></textarea></div><button>자격증 추가</button>
+</form>
+{% for cert in certifications %}<form class="form-row" method="post" action="{{ url_for('admin_certifications') }}" style="border-top:1px solid #e1e8e3;margin-top:12px;padding-top:12px">
+  <input type="hidden" name="cert_id" value="{{ cert.cert_id }}"><input type="hidden" name="action" value="update">
+  <div><label>코드</label><input name="code" value="{{ cert.code }}" required></div><div><label>자격증명</label><input name="title" value="{{ cert.title }}" required></div>
+  <div><label>발급기관</label><input name="issuer" value="{{ cert.issuer or '' }}"></div><div><label>합격 점수</label><input name="pass_score" type="number" min="0" max="100" value="{{ cert.pass_score }}" required></div>
+  <div><label>요약 설명</label><input name="description" value="{{ cert.description or '' }}"></div><div><label>상세 안내</label><textarea name="exam_guide" rows="3">{{ cert.exam_guide or '' }}</textarea></div><button>수정</button>
+</form><form method="post" action="{{ url_for('admin_certifications') }}"><input type="hidden" name="action" value="delete"><input type="hidden" name="cert_id" value="{{ cert.cert_id }}"><button class="button secondary">삭제</button></form>{% endfor %}
+</section>
+
+<section class="panel"><h2>시험장 관리</h2>
+<div class="table-wrap"><table><thead><tr><th>시험장</th><th>주소</th><th>수용 인원</th><th>등록된 일정</th><th>접수 인원</th></tr></thead><tbody>
+{% for venue in venue_stats %}<tr><td>{{ venue.name }}</td><td>{{ venue.address }}</td><td>{{ venue.capacity }}명</td><td>{{ venue.scheduled_exams }}건</td><td>{{ venue.applicants }}명</td></tr>{% else %}<tr><td colspan="5">등록된 시험장이 없습니다.</td></tr>{% endfor %}
+</tbody></table></div>
+<form class="form-row" method="post" action="{{ url_for('admin_venues') }}">
+  <input type="hidden" name="action" value="create"><div><label>시험장명</label><input name="name" required></div>
+  <div><label>주소</label><input name="address" required></div><div><label>수용 인원</label><input name="capacity" type="number" min="1" required></div><button>시험장 추가</button>
+</form>
+{% for venue in venues %}<form class="form-row" method="post" action="{{ url_for('admin_venues') }}" style="border-top:1px solid #e1e8e3;margin-top:12px;padding-top:12px">
+  <input type="hidden" name="venue_id" value="{{ venue.venue_id }}"><input type="hidden" name="action" value="update">
+  <div><label>시험장명</label><input name="name" value="{{ venue.name }}" required></div><div><label>주소</label><input name="address" value="{{ venue.address }}" required></div>
+  <div><label>수용 인원</label><input name="capacity" type="number" min="1" value="{{ venue.capacity }}" required></div><button>수정</button>
+</form><form method="post" action="{{ url_for('admin_venues') }}"><input type="hidden" name="action" value="delete"><input type="hidden" name="venue_id" value="{{ venue.venue_id }}"><button class="button secondary">삭제</button></form>{% endfor %}
+</section>
+
+<section class="panel"><h2>시험 일정 및 접수 상태</h2>
+<form class="form-row" method="post" action="{{ url_for('admin_exams') }}">
+  <input type="hidden" name="action" value="create">
+  <div><label>자격증</label><select name="cert_id">{% for cert in certifications %}<option value="{{ cert.cert_id }}">{{ cert.title }}</option>{% endfor %}</select></div>
+  <div><label>시험장</label><select name="venue_id">{% for venue in venues %}<option value="{{ venue.venue_id }}">{{ venue.name }}</option>{% endfor %}</select></div>
+  <div><label>시험일</label><input name="exam_date" type="date" required></div><div><label>시작</label><input name="start_time" type="datetime-local" required></div>
+  <div><label>종료</label><input name="end_time" type="datetime-local" required></div><div><label>접수 시작</label><input name="reg_start_date" type="datetime-local" required></div>
+  <div><label>접수 종료</label><input name="reg_end_date" type="datetime-local" required></div><div><label>결과 발표일</label><input name="result_announce_date" type="date" required></div><div><label>정원</label><input name="max_capacity" type="number" min="1" required></div>
+  <button>시험 일정 추가</button>
+</form>
+{% for exam in exams %}<div class="card" style="margin-top:12px">
+  <strong>#{{ exam.exam_id }} · {{ exam.title }}</strong> · {{ exam.exam_date }} · {{ exam.venue_name }} · {% if exam.status == 'OPEN' %}접수 중{% else %}접수 마감{% endif %} · {{ exam.current_seats }}/{{ exam.max_capacity }}
+  <form class="form-row" method="post" action="{{ url_for('admin_exams') }}">
+    <input type="hidden" name="action" value="update"><input type="hidden" name="exam_id" value="{{ exam.exam_id }}">
+    <div><label>자격증</label><select name="cert_id">{% for cert in certifications %}<option value="{{ cert.cert_id }}" {% if cert.cert_id == exam.cert_id %}selected{% endif %}>{{ cert.title }}</option>{% endfor %}</select></div>
+    <div><label>시험장</label><select name="venue_id">{% for venue in venues %}<option value="{{ venue.venue_id }}" {% if venue.venue_id == exam.venue_id %}selected{% endif %}>{{ venue.name }}</option>{% endfor %}</select></div>
+    <div><label>시험일</label><input name="exam_date" type="date" value="{{ exam.exam_date }}" required></div>
+    <div><label>시작</label><input name="start_time" type="datetime-local" value="{{ exam.start_time.strftime('%Y-%m-%dT%H:%M') }}" required></div>
+    <div><label>종료</label><input name="end_time" type="datetime-local" value="{{ exam.end_time.strftime('%Y-%m-%dT%H:%M') }}" required></div>
+    <div><label>접수 시작</label><input name="reg_start_date" type="datetime-local" value="{{ exam.reg_start_date.strftime('%Y-%m-%dT%H:%M') }}" required></div>
+    <div><label>접수 종료</label><input name="reg_end_date" type="datetime-local" value="{{ exam.reg_end_date.strftime('%Y-%m-%dT%H:%M') }}" required></div>
+    <div><label>결과 발표일</label><input name="result_announce_date" type="date" value="{{ exam.result_announce_date or '' }}" required></div>
+    <div><label>정원</label><input name="max_capacity" type="number" min="{{ exam.current_seats }}" value="{{ exam.max_capacity }}" required></div>
+    <div><label>상태</label><select name="status"><option value="OPEN" {% if exam.status == 'OPEN' %}selected{% endif %}>접수 중</option><option value="CLOSED" {% if exam.status == 'CLOSED' %}selected{% endif %}>마감</option></select></div>
+    <button>일정 수정</button>
+  </form>
+  <form method="post" action="{{ url_for('admin_exams') }}"><input type="hidden" name="action" value="delete"><input type="hidden" name="exam_id" value="{{ exam.exam_id }}"><button class="button secondary">삭제</button></form>
+</div>{% endfor %}
+</section>
+
+<section class="panel"><h2>전체 접수 내역</h2><div class="table-wrap"><table><thead><tr><th>번호</th><th>회원</th><th>자격증</th><th>시험일</th><th>시간</th><th>상태</th><th>접수일</th><th>상태 변경</th></tr></thead><tbody>
+{% for row in registrations %}<tr><td>{{ row.reg_id }}</td><td>{{ row.name }} · {{ row.email }}</td><td>{{ row.title }}</td><td>{{ row.exam_date }}</td><td>{{ row.start_time }}~{{ row.end_time }}</td><td>{% if row.status == 'REGISTERED' %}접수 완료{% else %}접수 취소{% endif %}</td><td>{{ row.registered_at }}</td><td>
+<form method="post" action="{{ url_for('admin_registration_status', reg_id=row.reg_id) }}" style="display:flex;gap:6px"><select name="status"><option value="REGISTERED" {% if row.status == 'REGISTERED' %}selected{% endif %}>접수</option><option value="CANCELLED" {% if row.status == 'CANCELLED' %}selected{% endif %}>취소</option></select><button>변경</button></form>
+</td></tr>
+{% else %}<tr><td colspan="8">접수 내역이 없습니다.</td></tr>{% endfor %}
+</tbody></table></div></section>
+{% endblock %}
