@@ -1,0 +1,22 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Build and editor files
+.DS_Store
+.idea/
+.vscode/
+*.aux
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.toc
