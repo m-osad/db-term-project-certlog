@@ -13,7 +13,7 @@ PostgreSQL의 행 잠금(`FOR UPDATE`), `EXCLUDE`/`CHECK`/`UNIQUE` 제약조건,
 
 ## 실행 절차
 
-기본 DB 접속 정보는 `DB_HOST=127.0.0.1`, `DB_PORT=5433`, `DB_NAME=choidasom`, `DB_USER=choidasom` 기준입니다. (`schema.sql` 실행 시 기존 테이블과 데이터가 초기화됩니다.)
+기본 DB 접속 정보는 `DB_HOST=127.0.0.1`, `DB_PORT=5433`, `<DB_USER>`와 `<DB_NAME>`은 할당받은 PostgreSQL 계정 및 데이터베이스명으로 입력합니다. (`schema.sql` 실행 시 기존 테이블과 데이터가 초기화됩니다.)
 
 ### 1. 스키마 생성
 
