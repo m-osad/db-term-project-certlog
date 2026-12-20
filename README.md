@@ -13,18 +13,18 @@ PostgreSQL의 행 잠금(`FOR UPDATE`), `EXCLUDE`/`CHECK`/`UNIQUE` 제약조건,
 
 ## 실행 절차
 
-기본 DB 접속 정보는 `DB_HOST=127.0.0.1`, `DB_PORT=5433`, `<DB_USER>`와 `<DB_NAME>`은 할당받은 PostgreSQL 계정 및 데이터베이스명으로 입력합니다. (`schema.sql` 실행 시 기존 테이블과 데이터가 초기화됩니다.)
+기본 DB 접속 정보는 `DB_HOST=127.0.0.1`, `DB_PORT=5433` 기준이며, `<DB_USER>`와 `<DB_NAME>`은 할당받은 PostgreSQL 계정 및 데이터베이스명으로 입력합니다. (`schema.sql` 실행 시 기존 테이블과 데이터가 초기화됩니다.)
 
 ### 1. 스키마 생성
 
 ```bash
-psql -h 127.0.0.1 -p 5433 -U choidasom -d choidasom -W -v ON_ERROR_STOP=1 -f sql/schema.sql
+psql -h 127.0.0.1 -p 5433 -U <DB_USER> -d <DB_NAME> -W -v ON_ERROR_STOP=1 -f sql/schema.sql
 ```
 
 ### 2. 초기 데이터 입력
 
 ```bash
-psql -h 127.0.0.1 -p 5433 -U choidasom -d choidasom -W -v ON_ERROR_STOP=1 -f sql/seed.sql
+psql -h 127.0.0.1 -p 5433 -U <DB_USER> -d <DB_NAME> -W -v ON_ERROR_STOP=1 -f sql/seed.sql
 ```
 
 ### 3. 접속 정보 설정
@@ -121,7 +121,8 @@ psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -c \
 ├── requirements.txt
 ├── .env.example
 ├── .gitignore
-├── docs/                    # 명세서, 사용자 시나리오, 최종 보고서(.tex/.pdf)
+├── docs/                    # 명세서, 사용자 시나리오, ERD, 최종 보고서(.tex/.pdf)
+├── slides/                  # 발표 자료
 ├── sql/
 │   ├── schema.sql           # 테이블, 제약조건, 인덱스 생성
 │   ├── seed.sql             # 시연용 초기 데이터
