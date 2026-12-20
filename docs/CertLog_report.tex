@@ -1,0 +1,609 @@
+% !TEX program = xelatex
+% =====================================================================
+%  데이터베이스체제 텀프로젝트 최종 보고서
+%  파일명: certlog_report.tex
+% =====================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{iftex}
+\ifXeTeX\else
+  \errmessage{Compile this file with XeLaTeX. On Overleaf, set the compiler of the project to XeLaTeX}
+  \csname @@end\endcsname
+\fi
+
+\usepackage[hangul]{kotex}
+\IfFontExistsTF{Noto Serif CJK KR}{%
+  \setmainhangulfont{Noto Serif CJK KR}
+  \setsanshangulfont{Noto Sans CJK KR}
+  \setmonohangulfont{Noto Sans CJK KR}
+}{}
+
+\usepackage[margin=25mm]{geometry}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{fvextra}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+
+\fvset{frame=single, framesep=2mm, fontsize=\small, breaklines=true}
+\setcounter{tocdepth}{1}
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{1em}
+\renewcommand{\arraystretch}{1.18}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\newenvironment{dbtable}[1]{%
+  \begin{longtable}{>{\raggedright\arraybackslash}p{.20\linewidth}
+                    >{\raggedright\arraybackslash}p{.15\linewidth}
+                    >{\raggedright\arraybackslash}p{.24\linewidth}
+                    >{\raggedright\arraybackslash}p{.33\linewidth}}
+  \caption{#1 테이블 정의}\\
+  \toprule 컬럼 & 타입 & 제약조건/NULL & 의미 \\
+  \midrule\endfirsthead
+  \toprule 컬럼 & 타입 & 제약조건/NULL & 의미 \\
+  \midrule\endhead
+  \bottomrule\endfoot
+}{%
+  \end{longtable}
+}
+
+% 그림 출력 매크로 (docs/images/, images/, 현재 폴더 자동 탐색 및 문단 직후 고정 배치)
+\newcommand{\demofig}[3]{%
+  \begin{figure}[H]
+    \centering
+    \IfFileExists{docs/images/#1}{\includegraphics[width=\linewidth]{docs/images/#1}}{%
+      \IfFileExists{images/#1}{\includegraphics[width=\linewidth]{images/#1}}{%
+        \IfFileExists{#1}{\includegraphics[width=\linewidth]{#1}}{%
+          \fbox{\parbox[c][4.0cm][c]{0.95\linewidth}{\centering\small #2 (\texttt{#1})}}}}}
+    \caption{#2}
+    \label{#3}
+  \end{figure}
+}
+
+\title{데이터베이스체제 텀프로젝트 최종 보고서\\[6pt]\large CertLog 자격증 시험·성적 관리 시스템}
+\author{팀명: CertLog \quad 작성자: 최다솜}
+\date{2026년 12월}
+
+\emergencystretch=2em
+
+\begin{document}
+\maketitle
+\tableofcontents
+\clearpage
+
+% =====================================================================
+\section{개요}
+
+\subsection{주제와 목적}
+CertLog는 자격증 종목과 시험 일정을 조회하고, 회원별 접수·응시 성적·취득 내역을 관리하는 웹 응용 프로그램이다. 일정, 시험장, 정원, 합격 기준을 관계형 데이터베이스로 관리하여 수험생이 시험 준비와 결과를 한곳에서 확인하도록 돕는다. 본 프로젝트의 데이터베이스 설계에서 중요한 목표는 좌석 정원 초과, 같은 사용자의 시간 중복 접수, 중복 취득과 같은 데이터 무결성 문제를 응용 프로그램과 PostgreSQL 제약조건 및 트랜잭션으로 통제하는 것이다.
+
+\subsection{주요 기능}
+\begin{itemize}[leftmargin=2em]
+  \item 비회원의 자격증 및 공개 시험 일정 검색, 종목별 안내 확인
+  \item 회원가입·로그인·프로필 관리 및 개인화된 접수/성적 현황 조회
+  \item 시험 접수와 취소, 잔여 좌석 갱신, 시간대 중복 접수 차단
+  \item 접수별 성적 등록과 종목별 합격 기준 판정, 합격 시 취득 자격증 반영
+  \item 관리자 권한에 의한 자격증 종목, 시험장, 시험 일정 및 접수 상태 관리
+  \item 응시 횟수, 합격률, 평균 점수, 점수 추이 및 준비 중인 종목 집계
+\end{itemize}
+
+\subsection{실행 환경}
+\begin{center}
+\begin{tabularx}{.92\linewidth}{lY}
+\toprule
+항목 & 내용 \\
+\midrule
+DBMS & PostgreSQL 16 (시연 검증 완료) \\
+언어와 버전 & Python 3.12 (저장소 가상환경 설정은 Python 3.12.3) \\
+프레임워크와 라이브러리 & Flask 3.x (\texttt{>=3.1,<4}), psycopg 3.3.10, psycopg-binary 3.3.10 \\
+실행 위치 & 로컬 PC (Flask 웹 앱 \texttt{web.py}, 보조 CLI \texttt{app.py}, 기본 포트 60888) \\
+DB 접속 설정 & 환경 변수 \texttt{DB\_HOST}, \texttt{DB\_PORT}, \texttt{DB\_NAME}, \texttt{DB\_USER}, \texttt{DB\_PASSWORD} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+% =====================================================================
+\section{요구사항과 사용자 시나리오}
+
+\subsection{요구사항}
+아래 표는 요구사항 명세서(\texttt{spec.xlsx})의 REQ ID, 우선순위 및 시나리오 연결을 기준으로 정리했다. 구현 근거는 현재 저장소의 코드와 데이터베이스 스키마를 기준으로 기재했다.
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{p{.09\linewidth}Yp{.18\linewidth}Y}
+\toprule
+ID & 요구사항 & 우선순위 / 시나리오 & 구현 근거 \\
+\midrule
+REQ-01 & 회원가입으로 계정을 만들고 로그인하여 시스템 서비스를 이용한다. & 필수 / SC-01 & \texttt{web.py}, \texttt{src/auth.py} \\
+REQ-02 & 회원은 본인의 개인정보와 비밀번호를 변경할 수 있다. & 선택 / SC-01 & 프로필 경로, \texttt{update\_user\_profile} \\
+REQ-03 & 사용자와 관리자는 등록된 자격증 종목의 세부 정보와 합격 기준을 조회한다. & 필수 / SC-01 & 자격증 조회 경로, \texttt{src/cert.py} \\
+REQ-04 & 관리자는 자격증 코드·명칭·발급기관·합격 기준 점수 등을 등록·조회·수정·삭제한다. & 필수 / SC-07 & 관리자 자격증 경로, \texttt{create\_certification}, \texttt{admin\_certifications} \\
+REQ-05 & 관리자는 자격증별 시험 일시·접수 기간·시험장·정원을 지정해 일정을 등록·수정한다. & 필수 / SC-07 & 관리자 시험 일정 경로, \texttt{src/exam.py} \\
+REQ-06 & 사용자는 자격증과 날짜별 시험 일정, 접수 상태 및 잔여 정원을 검색·조회한다. & 필수 / SC-01, SC-10 & \texttt{search\_exams}, \texttt{web.py} \\
+REQ-07 & 사용자는 접수 기간 내 잔여 정원이 있는 시험에 접수하며, 동시 접수 때 정원 초과를 방지한다. & 필수 / SC-01, SC-02 & \texttt{register\_exam}, 시험 행 잠금 및 정원 CHECK \\
+REQ-08 & 이미 접수한 시험과 시간이 겹치는 다른 시험의 중복 접수를 DB에서 차단한다. & 필수 / SC-03 & GiST \texttt{EXCLUDE} 제약조건 \\
+REQ-09 & 사용자는 접수 기간 내 접수를 취소하고, 취소 시 잔여 정원을 1 증가시킨다. & 필수 / SC-04 & \texttt{cancel\_registration}, 취소 트랜잭션 \\
+REQ-10 & 관리자는 특정 시험의 접수를 수동 마감하거나 접수 상태를 변경한다. & 선택 / SC-10 & \texttt{update\_exam\_status}, 관리자 접수 상태 경로 \\
+REQ-11 & 사용자는 응시 점수(0--100)를 입력하고, 시스템은 합격 기준과 비교해 합격 여부를 판정한다. & 필수 / SC-01, SC-05, SC-06 & 점수 CHECK, \texttt{record\_exam\_result} \\
+REQ-12 & 합격 성적과 자격증 취득 현황을 같은 트랜잭션에 등록하고 기존 취득 이력을 유지한다. & 필수 / SC-01, SC-06, SC-08 & 성적 처리 트랜잭션, \texttt{user\_certifications} UNIQUE \\
+REQ-13 & 사용자는 본인의 과거 응시 내역, 점수 및 합격 여부를 조회한다. & 필수 / SC-05, SC-09 & 마이페이지 응시 이력 조회 \\
+REQ-14 & 사용자는 준비 중/취득 자격증 구분, 종목별 응시 횟수·합격률·성적 추이를 확인한다. & 필수 / SC-09 & \texttt{src/stats.py}, 통계 집계 쿼리 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{사용자 시나리오}
+\paragraph{시나리오 1 (SC-01): 회원의 시험 정보 확인과 이용}
+사용자는 계정을 만들고 로그인한 뒤 자격증 종목의 상세 정보와 합격 기준을 확인한다. 시험 일정 화면에서 자격증과 날짜로 검색하여 접수 상태와 잔여 정원을 확인한다. 접수 가능한 일정이면 시험에 신청하고, 마이페이지에서 본인의 접수 및 이후 성적·취득 현황을 확인한다. 관련 요구사항은 REQ-01, REQ-03, REQ-06, REQ-07, REQ-11, REQ-12이다.
+
+\paragraph{시나리오 2 (SC-02): 마지막 좌석 동시 접수 (예외 상황)}
+서로 다른 두 회원이 잔여 정원 1명이 남은 같은 시험(205)에 동시에 접수를 요청한다(\texttt{python app.py register-exam --user-id 1 --exam-id 205 \& python app.py register-exam --user-id 2 --exam-id 205 \& wait}). 비관적 행 잠금(\texttt{SELECT ... FOR UPDATE})을 먼저 획득한 사용자 A는 잔여 정원을 확인하고 \texttt{current\_seats}를 100으로 갱신한 뒤 커밋한다. 잠금 해제 후 진입한 사용자 B는 \texttt{current\_seats == max\_capacity} 상태를 확인하고 정원 초과 오류와 함께 트랜잭션이 롤백되어 중복·초과 접수가 차단된다. 관련 요구사항은 REQ-07이다.
+
+\paragraph{시나리오 3 (SC-03): 시간대가 겹치는 시험 접수 차단 (예외 상황)}
+회원이 이미 접수한 시험과 시간이 겹치는 다른 시험에 신청한다. 데이터베이스의 GiST 제외 제약조건이 중복 시간 접수를 거부하여 기존 접수 이력이 유지된다. 관련 요구사항은 REQ-08이다.
+
+\paragraph{시나리오 4 (SC-04): 접수 취소와 정원 반환}
+회원이 접수 기간 내 본인의 시험 접수를 취소한다. 시스템은 접수 상태를 취소로 바꾸고 해당 시험의 잔여 정원을 1석 반환한다. 관련 요구사항은 REQ-09이다.
+
+\paragraph{시나리오 5 (SC-05, SC-06, SC-08): 성적 처리와 취득 현황 반영}
+시험 응시 후 점수를 입력하면 시스템은 자격증의 합격 기준과 비교해 합격 여부를 기록한다. 합격이면 성적과 취득 자격증 현황을 한 트랜잭션으로 반영하고, 처리 중 오류가 나면 전체 변경을 롤백한다. 이미 취득한 자격증이 있으면 기존 취득 이력을 보존한다. 관련 요구사항은 REQ-11, REQ-12이다. 장애 주입 명령은 \texttt{python app.py record-result-fault-inject --reg-id 104 --score 85}이다.
+
+\paragraph{시나리오 6 (SC-07, SC-10): 관리자의 종목·일정 및 접수 상태 관리}
+관리자는 자격증 정보와 시험 일정·시험장을 관리하고, 필요한 경우 시험 접수를 마감하거나 접수 상태를 변경한다. 관련 요구사항은 REQ-04, REQ-05, REQ-10이다.
+
+\paragraph{시나리오 7 (SC-09): 응시 이력과 자격증 통계 조회}
+회원은 본인의 과거 응시 내역과 점수·합격 여부를 확인하고, 준비 중인 자격증과 취득한 자격증, 응시 횟수·합격률·성적 추이를 조회한다. 관련 요구사항은 REQ-13, REQ-14이다.
+
+\subsection{UML 다이어그램}
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[>=Stealth, font=\small,
+ actor/.style={draw,rounded corners,align=center,minimum width=2.0cm,minimum height=.65cm},
+ usecase/.style={draw,ellipse,align=center,minimum width=3.5cm,minimum height=.7cm}]
+  \node[actor] (guest) at (0,2.2) {비회원};
+  \node[actor] (member) at (0,0) {일반 회원};
+  \node[actor] (admin) at (0,-2.2) {관리자};
+  \node[usecase] (auth) at (5.5,2.2) {회원가입·로그인};
+  \node[usecase] (search) at (5.5,1.1) {종목·시험 일정 조회};
+  \node[usecase] (apply) at (5.5,0) {시험 접수·취소};
+  \node[usecase] (record) at (5.5,-1.1) {성적·취득 현황 조회};
+  \node[usecase] (manage) at (5.5,-2.2) {종목·시험장·일정 관리};
+  \draw (guest) -- (auth); \draw (guest) -- (search);
+  \draw (member) -- (search); \draw (member) -- (apply); \draw (member) -- (record);
+  \draw (admin) -- (search); \draw (admin) -- (manage);
+\end{tikzpicture}
+\caption{유스케이스 다이어그램 (CertLog 주요 사용자와 기능)}
+\label{fig:usecase}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[>=Stealth,font=\scriptsize,
+ part/.style={draw,rounded corners,align=center,minimum width=2.1cm,minimum height=.6cm},
+ msg/.style={->,thick}, ret/.style={->,dashed}]
+  \node[part] (u1) at (0,0) {회원 A};
+  \node[part] (u2) at (3.2,0) {회원 B};
+  \node[part] (app) at (6.6,0) {Flask 앱};
+  \node[part] (db) at (10.4,0) {PostgreSQL};
+  \foreach \x in {0,3.2,6.6,10.4} \draw[densely dashed,gray] (\x,-.35)--(\x,-6.6);
+  \draw[msg] (0,-.9)--node[above,pos=.24]{시험 205 접수}(6.6,-1.2);
+  \draw[msg] (3.2,-1.7)--node[above]{시험 205 접수}(6.6,-2.0);
+  \draw[msg] (6.6,-2.5)--node[above,pos=.52]{BEGIN, SELECT ... FOR UPDATE}(10.4,-2.8);
+  \draw[ret] (10.4,-3.3)--node[above]{현재 좌석 99/100}(6.6,-3.6);
+  \draw[msg] (6.6,-4.1)--node[above]{INSERT 접수, 좌석 +1, COMMIT}(10.4,-4.4);
+  \draw[ret] (10.4,-4.9)--node[above]{좌석 100/100}(6.6,-5.2);
+  \draw[ret] (6.6,-5.7)--node[above]{첫 요청 성공, 두 번째 정원 초과}(3.2,-6.0);
+\end{tikzpicture}
+\caption{시퀀스 다이어그램 (행 잠금으로 마지막 좌석 경쟁을 직렬화하는 흐름)}
+\label{fig:sequence}
+\end{figure}
+
+% =====================================================================
+\section{데이터베이스 설계}
+
+\subsection{ERD}
+현재 \texttt{schema.sql}의 관계를 기준으로 그린 ERD이다. 화살표는 외래 키가 참조하는 방향이다.
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[>=Stealth,font=\scriptsize,
+ ent/.style={draw,rounded corners,align=left,text width=3.1cm,inner sep=4pt,fill=white},
+ rel/.style={->,thick}]
+  \node[ent] (users) at (0,2.4) {\textbf{users}\\PK user\_id\\U email};
+  \node[ent] (certs) at (5.2,2.4) {\textbf{certifications}\\PK cert\_id\\U code};
+  \node[ent] (venues) at (10.4,2.4) {\textbf{exam\_venues}\\PK venue\_id};
+  \node[ent] (regs) at (2.4,0) {\textbf{registrations}\\PK reg\_id\\FK user\_id, exam\_id};
+  \node[ent] (exams) at (8.0,0) {\textbf{exams}\\PK exam\_id\\FK cert\_id, venue\_id};
+  \node[ent] (results) at (2.4,-2.6) {\textbf{exam\_results}\\PK result\_id\\U, FK reg\_id};
+  \node[ent] (uc) at (8.0,-2.6) {\textbf{user\_certifications}\\PK user\_cert\_id\\FK user\_id, cert\_id, result\_id};
+  \draw[rel] (regs.north west) -- (users.south);
+  \draw[rel] (regs.east) -- (exams.west);
+  \draw[rel] (exams.north west) -- (certs.south east);
+  \draw[rel] (exams.north east) -- (venues.south);
+  \draw[rel] (results.north) -- (regs.south);
+  \draw[rel] (uc.west) -- (results.east);
+  \draw[rel] (uc.west) .. controls (0.2,-2.2) and (-0.6,0.2) .. (users.south west);
+  \draw[rel] (uc.north west) .. controls (5.2,-1.0) and (5.2,0.8) .. (certs.south);
+\end{tikzpicture}
+\caption{CertLog의 7개 테이블과 외래 키 관계}
+\label{fig:erd}
+\end{figure}
+
+\subsection{테이블 구성}
+\begin{dbtable}{users}
+user\_id & SERIAL & PK, NOT NULL & 회원 식별자 \\
+email & VARCHAR(100) & UNIQUE, NOT NULL & 로그인 이메일 \\
+password\_hash & VARCHAR(255) & NOT NULL & 비밀번호 해시 \\
+name & VARCHAR(50) & NOT NULL & 표시 이름 \\
+role & VARCHAR(10) & NOT NULL, DEFAULT USER, CHECK & USER 또는 ADMIN \\
+created\_at & TIMESTAMP & NULL 허용, DEFAULT CURRENT\_TIMESTAMP & 생성 시각 \\
+\end{dbtable}
+
+\begin{dbtable}{certifications}
+cert\_id & SERIAL & PK, NOT NULL & 종목 식별자 \\
+code & VARCHAR(30) & UNIQUE, NOT NULL & 종목 코드 \\
+title & VARCHAR(100) & NOT NULL & 종목명 \\
+description & TEXT & NULL 허용 & 종목 소개 \\
+exam\_guide & TEXT & NULL 허용 & 시험 준비 안내 \\
+issuer & VARCHAR(100) & NULL 허용 & 발급 기관 \\
+pass\_score & INT & NOT NULL, DEFAULT 60, CHECK 0--100 & 합격 기준 점수 \\
+\end{dbtable}
+
+\begin{dbtable}{exam\_venues}
+venue\_id & SERIAL & PK, NOT NULL & 시험장 식별자 \\
+name & VARCHAR(100) & NOT NULL & 시험장명 \\
+address & VARCHAR(255) & NOT NULL & 주소 \\
+capacity & INT & NOT NULL, CHECK > 0 & 시험장 수용 가능 인원 \\
+\end{dbtable}
+
+\begin{dbtable}{exams}
+exam\_id & SERIAL & PK, NOT NULL & 시험 회차 식별자 \\
+cert\_id & INT & FK certifications, NOT NULL, ON DELETE CASCADE & 대상 종목 \\
+venue\_id & INT & FK exam\_venues, NOT NULL, ON DELETE RESTRICT & 시험장 \\
+exam\_date & DATE & NOT NULL & 시험 날짜 \\
+start\_time & TIMESTAMP & NOT NULL & 시험 시작 시각 \\
+end\_time & TIMESTAMP & NOT NULL & 시험 종료 시각 \\
+reg\_start\_date & TIMESTAMP & NOT NULL & 접수 시작 \\
+reg\_end\_date & TIMESTAMP & NOT NULL & 접수 종료 \\
+result\_announce\_date & DATE & NULL 허용 & 결과 발표 예정일 \\
+max\_capacity & INT & NOT NULL, CHECK > 0 & 정원 \\
+current\_seats & INT & NOT NULL, DEFAULT 0, CHECK 0 이상 및 정원 이하 & 현재 접수 인원 \\
+status & VARCHAR(15) & NOT NULL, DEFAULT OPEN, CHECK & OPEN 또는 CLOSED \\
+추가 CHECK & -- & chk\_exam\_time, chk\_reg\_period & 시작보다 종료가 늦고, 접수 시작보다 종료가 늦어야 함 \\
+\end{dbtable}
+
+\begin{dbtable}{registrations}
+reg\_id & SERIAL & PK, NOT NULL & 접수 식별자 \\
+user\_id & INT & FK users, NOT NULL, ON DELETE CASCADE & 신청 회원 \\
+exam\_id & INT & FK exams, NOT NULL, ON DELETE RESTRICT & 신청 시험 \\
+start\_time & TIMESTAMP & NOT NULL & 접수 시점의 예약 시간 스냅샷 \\
+end\_time & TIMESTAMP & NOT NULL & 접수 시점의 종료 시간 스냅샷 \\
+status & VARCHAR(15) & NOT NULL, DEFAULT REGISTERED, CHECK & REGISTERED 또는 CANCELLED \\
+registered\_at & TIMESTAMP & NULL 허용, DEFAULT CURRENT\_TIMESTAMP & 접수 시각 \\
+추가 제약 & -- & chk\_reg\_time, GiST EXCLUDE & 시작 < 종료; 활성 접수의 동일 사용자 시간 구간 중첩 금지 \\
+\end{dbtable}
+
+\begin{dbtable}{exam\_results}
+result\_id & SERIAL & PK, NOT NULL & 성적 식별자 \\
+reg\_id & INT & FK registrations, UNIQUE, NOT NULL, ON DELETE CASCADE & 접수별 성적은 최대 1건 \\
+score & INT & NOT NULL, CHECK 0--100 & 점수 \\
+pass\_status & VARCHAR(10) & NOT NULL, CHECK & PASS 또는 FAIL \\
+graded\_at & TIMESTAMP & NULL 허용, DEFAULT CURRENT\_TIMESTAMP & 입력/갱신 시각 \\
+\end{dbtable}
+
+\begin{dbtable}{user\_certifications}
+user\_cert\_id & SERIAL & PK, NOT NULL & 취득 내역 식별자 \\
+user\_id & INT & FK users, NOT NULL, ON DELETE CASCADE & 취득 회원 \\
+cert\_id & INT & FK certifications, NOT NULL, ON DELETE CASCADE & 취득 종목 \\
+result\_id & INT & FK exam\_results, NOT NULL, ON DELETE RESTRICT & 취득 근거 성적 \\
+acquired\_date & DATE & NOT NULL, DEFAULT CURRENT\_DATE & 최초 취득 날짜 \\
+추가 UNIQUE & -- & uq\_user\_cert (user\_id, cert\_id) & 회원별 같은 종목 중복 취득 방지 \\
+\end{dbtable}
+
+\subsection{정규화}
+본 데이터베이스의 7개 테이블은 제1정규형(1NF)부터 제3정규형(3NF)까지의 정규화 원칙을 충족하도록 설계되었다. 첫째, 모든 컬럼은 단일 원자값(이메일, 점수, 시각, 상태 코드 등)만을 저장하며 반복 그룹이나 다중값 속성을 두지 않아 \textbf{1NF}를 만족한다. 둘째, 모든 테이블이 단일 인조 기본키(\texttt{SERIAL})를 사용하므로 복합키로 인한 부분 함수 종속이 존재하지 않아 \textbf{2NF}를 만족한다. 셋째, 기본키가 아닌 일반 속성 간의 이행적 함수 종속을 제거하여 \textbf{3NF}를 만족한다. 예를 들어 시험 회차(\texttt{exams}) 테이블에 종목명·합격 기준 점수나 시험장 주소를 함께 두면 \texttt{exam\_id} $\rightarrow$ \texttt{cert\_id} $\rightarrow$ \texttt{title} 형태의 이행적 함수 종속이 발생하지만, 이를 \texttt{certifications}와 \texttt{exam\_venues}로 분리하고 외래 키(\texttt{cert\_id}, \texttt{venue\_id})로만 참조하도록 설계하여 갱신 이상을 차단했다. 또한 \texttt{email}, \texttt{code}, \texttt{(user\_id, cert\_id)}의 \texttt{UNIQUE} 제약조건으로 후보키·대체키의 유일성까지 보장한다.
+
+한편 조회 성능과 업무 이력 보존을 위해 두 가지 의도적 중복(반정규화)을 허용하되, 데이터베이스 제약조건과 트랜잭션으로 정합성을 강제한다. 첫째, \texttt{exams.current\_seats}는 활성 접수 수로부터 유도 가능한 집계 컬럼이지만 매 조회 시 \texttt{COUNT(*)} 집계를 피하기 위해 유지하며, \texttt{register\_exam} 및 \texttt{cancel\_registration}의 \texttt{SELECT ... FOR UPDATE} 단일 트랜잭션과 \texttt{CHECK (0 <= current\_seats <= max\_capacity)} 제약으로 불일치를 방지한다. 둘째, \texttt{registrations.start\_time}과 \texttt{end\_time}은 접수 당시 시험 일시의 역사적 스냅샷을 보존하고 \texttt{GiST EXCLUDE} 시간 중복 검사를 단일 테이블에서 즉시 수행하기 위해 저장한다.
+
+\subsection{무결성 제약조건}
+기본키는 모든 테이블의 SERIAL 식별자이며, 외래 키는 고아 레코드를 방지한다. 이메일·종목 코드·접수별 성적·회원별 종목 취득에는 UNIQUE 제약이 적용된다. 점수 범위, 정원, 시간 순서 및 상태 열거 값은 CHECK 제약으로 제한한다. 선택 입력인 종목 설명/안내/발급기관과 결과 발표일은 NULL을 허용하며, 필수 식별·관계·상태·점수·정원 값은 NOT NULL이다. 일부 생성 시각(\texttt{created\_at}, \texttt{registered\_at}, \texttt{graded\_at})은 기본값은 있지만 NOT NULL이 지정되지 않아 SQL에서 명시적으로 NULL을 넣으면 NULL이 될 수 있다.
+
+\begin{Verbatim}
+-- 동일 사용자의 활성 접수에서 시험 시간 구간이 겹치지 않도록 한다.
+CONSTRAINT gist_registrations_schedule EXCLUDE USING gist (
+    user_id WITH =,
+    tsrange(start_time, end_time) WITH &&
+) WHERE (status = 'REGISTERED');
+
+-- 점수와 정원 도메인 검증 예시
+score INT NOT NULL CHECK (score BETWEEN 0 AND 100),
+current_seats INT NOT NULL DEFAULT 0
+    CHECK (current_seats >= 0),
+CONSTRAINT chk_exam_capacity CHECK (current_seats <= max_capacity)
+\end{Verbatim}
+
+% =====================================================================
+\section{질의와 인덱스}
+
+\subsection{기능--함수--질의 대응}
+아래 표는 명세서(\texttt{spec.xlsx})의 기능·함수·질의 ID를 연결하여 정리한 것이다.
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{l l l Y}
+\toprule
+기능 & 함수/경로 & 질의 ID & 설명 \\
+\midrule
+회원 가입·로그인 & \texttt{register\_user}, \texttt{authenticate\_user} & QRY-01--02 & 이메일로 회원 추가 및 인증 정보 조회 \\
+종목·일정 검색 & \texttt{list\_certifications}, \texttt{search\_exams} & QRY-03--04 & 선택 필터와 정렬 허용목록으로 검색 \\
+시험 접수 & \texttt{register\_exam} & QRY-05--07 & 시험 행 잠금, 접수 INSERT, 좌석 증가 \\
+접수 취소 & \texttt{cancel\_registration} & QRY-08--09 & 본인 활성 접수를 취소하고 좌석 반환 \\
+성적 처리 & \texttt{record\_exam\_result} & QRY-10--12 & 합격 판정, 결과 upsert, 취득 현황 반영 \\
+마이페이지 통계 & \texttt{get\_user\_statistics} & QRY-13--15 & 응시/합격 통계, 취득 내역, 점수 추이 집계 \\
+관리자 일정 관리 & \texttt{create\_exam}, \texttt{update\_exam\_status} & QRY-16 & 시험 일정 추가 및 상태 변경 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{주요 질의}
+시험 검색은 전달된 필터만 조건에 포함하고, 값은 매개변수로 전달한다. 정렬식은 사용자가 임의 SQL을 넣지 못하도록 허용된 선택지에서만 결정된다.
+\begin{Verbatim}
+SELECT e.exam_id, c.title, e.exam_date, e.start_time,
+       e.current_seats, e.max_capacity, v.name AS venue_name
+FROM exams e
+JOIN certifications c ON c.cert_id = e.cert_id
+JOIN exam_venues v ON v.venue_id = e.venue_id
+WHERE e.status = 'OPEN' AND e.cert_id = %s
+  AND e.exam_date >= %s::date
+ORDER BY e.exam_date, e.start_time, e.exam_id
+LIMIT %s OFFSET %s;
+\end{Verbatim}
+
+접수는 좌석 확인과 기록을 하나의 트랜잭션으로 수행한다. 잠금은 좌석 확인 시점과 좌석 증가 사이의 경쟁을 막고, DB 제약조건은 중복 접수의 최종 방어선이다.
+\begin{Verbatim}
+SELECT current_seats, max_capacity, status,
+       reg_start_date, reg_end_date
+FROM exams WHERE exam_id = %s FOR UPDATE;
+
+INSERT INTO registrations (user_id, exam_id, start_time, end_time, status)
+VALUES (%s, %s, %s, %s, 'REGISTERED') RETURNING reg_id;
+
+UPDATE exams SET current_seats = current_seats + 1
+WHERE exam_id = %s;
+\end{Verbatim}
+
+성적은 접수 종목의 합격 점수와 비교하여 저장하며, 합격한 경우 취득 테이블을 같은 트랜잭션 안에서 갱신한다.
+\begin{Verbatim}
+INSERT INTO exam_results (reg_id, score, pass_status)
+VALUES (%s, %s,
+        CASE WHEN %s >= %s THEN 'PASS' ELSE 'FAIL' END)
+ON CONFLICT (reg_id) DO UPDATE
+SET score = EXCLUDED.score,
+    pass_status = EXCLUDED.pass_status,
+    graded_at = CURRENT_TIMESTAMP;
+\end{Verbatim}
+
+\subsection{인덱스와 실행 계획}
+\begin{itemize}[leftmargin=2em]
+  \item \texttt{idx\_exams\_cert\_date(cert\_id, exam\_date, start\_time) WHERE status='OPEN'}: 공개 시험을 종목과 날짜로 검색하고 정렬하는 경로를 지원한다.
+  \item \texttt{idx\_registrations\_user(user\_id, status)}: 회원별 접수 상태 조회와 준비 중인 종목 탐색에 사용한다.
+  \item \texttt{idx\_registrations\_user\_time(user\_id, start\_time, end\_time)}: 회원별 접수 이력을 시간순으로 조회하는 데 활용할 수 있다.
+  \item 부분 UNIQUE 인덱스 \texttt{uq\_user\_exam\_active(user\_id, exam\_id) WHERE status='REGISTERED'}: 취소 이력은 보존하면서 같은 시험의 활성 중복 접수를 막는다.
+  \item GiST 제외 제약 인덱스: 사용자별 활성 시간 구간의 겹침을 막는다. B-tree 인덱스와 목적이 다르다.
+  \item PK/UNIQUE 제약은 PostgreSQL이 인덱스를 생성한다. FK 컬럼 인덱스는 자동 생성되지 않으며, 조회량에 따라 별도 인덱스 검토가 필요하다.
+\end{itemize}
+
+저장소의 \texttt{sql/analyze\_queries.sql}은 공개 시험 검색, 회원별 접수 이력, 회원별 성적 통계에 대해 \texttt{EXPLAIN (ANALYZE, BUFFERS, VERBOSE)}를 실행한다. PostgreSQL 16 환경에서 초기 시드 데이터(\texttt{exams} 14건, \texttt{certifications} 9건, \texttt{exam\_venues} 2건)를 기준으로 핵심 조회 3종의 실행 계획을 측정한 결과는 다음과 같다.
+
+\begin{Verbatim}
+-- [질의 1] 공개 시험 일정 검색 (Execution Time: 0.068 ms)
+Sort  (cost=3.42..3.43 rows=1 width=90) (actual time=0.025..0.026 rows=2 loops=1)
+   Sort Key: e.exam_date, e.start_time
+   Sort Method: quicksort  Memory: 25kB
+   Buffers: shared hit=5
+   ->  Nested Loop  (cost=0.00..3.41 rows=1 width=90) (actual time=0.011..0.017 rows=2 loops=1)
+         Join Filter: (v.venue_id = e.venue_id)
+         Rows Removed by Join Filter: 1
+         Buffers: shared hit=5
+         ->  Nested Loop  (cost=0.00..2.37 rows=1 width=64) (actual time=0.008..0.012 rows=2 loops=1)
+               Buffers: shared hit=3
+               ->  Seq Scan on public.exams e  (cost=0.00..1.25 rows=1 width=46) (actual time=0.006..0.007 rows=2 loops=1)
+                     Filter: ((e.exam_date >= '2026-12-01'::date) AND (e.cert_id = 2) AND ((e.status)::text = 'OPEN'::text))
+                     Rows Removed by Filter: 12
+                     Buffers: shared hit=1
+               ->  Seq Scan on public.certifications c  (cost=0.00..1.11 rows=1 width=26) (actual time=0.001..0.001 rows=1 loops=2)
+                     Filter: (c.cert_id = 2)
+                     Rows Removed by Filter: 8
+                     Buffers: shared hit=2
+         ->  Seq Scan on public.exam_venues v  (cost=0.00..1.02 rows=2 width=34) (actual time=0.001..0.001 rows=2 loops=2)
+               Buffers: shared hit=2
+ Planning Time: 0.482 ms
+ Execution Time: 0.068 ms
+\end{Verbatim}
+
+\begin{Verbatim}
+-- [질의 2] 회원별 접수 이력 및 성적 조회 (Execution Time: 0.207 ms)
+Sort  (cost=5.99..6.00 rows=4 width=95) (actual time=0.097..0.098 rows=4 loops=1)
+   Sort Key: r.start_time DESC
+   Sort Method: quicksort  Memory: 25kB
+   Buffers: shared hit=5
+   ->  Nested Loop  (cost=3.55..5.95 rows=4 width=95) (actual time=0.081..0.087 rows=4 loops=1)
+         Join Filter: (v.venue_id = e.venue_id)
+         Rows Removed by Join Filter: 1
+         Buffers: shared hit=5
+         ->  Hash Join  (cost=3.55..4.81 rows=4 width=65) (actual time=0.074..0.078 rows=4 loops=1)
+               Hash Cond: (e.cert_id = c.cert_id)
+               Buffers: shared hit=4
+               ->  Hash Join  (cost=2.35..3.60 rows=4 width=47) (actual time=0.048..0.051 rows=4 loops=1)
+                     Hash Cond: (e.exam_id = r.exam_id)
+                     Buffers: shared hit=3
+                     ->  Seq Scan on public.exams e  (cost=0.00..1.14 rows=14 width=12) (actual time=0.001..0.002 rows=14 loops=1)
+                           Buffers: shared hit=1
+                     ->  Hash  (cost=2.30..2.30 rows=4 width=43) (actual time=0.033..0.033 rows=4 loops=1)
+                           Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                           Buffers: shared hit=2
+                           ->  Hash Right Join  (cost=1.19..2.30 rows=4 width=43) (actual time=0.023..0.027 rows=4 loops=1)
+                                 Hash Cond: (er.reg_id = r.reg_id)
+                                 Buffers: shared hit=2
+                                 ->  Seq Scan on public.exam_results er  (cost=0.00..1.08 rows=8 width=13) (actual time=0.001..0.002 rows=8 loops=1)
+                                       Buffers: shared hit=1
+                                 ->  Hash  (cost=1.14..1.14 rows=4 width=34) (actual time=0.009..0.009 rows=4 loops=1)
+                                       Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                                       Buffers: shared hit=1
+                                       ->  Seq Scan on public.registrations r  (cost=0.00..1.14 rows=4 width=34) (actual time=0.002..0.003 rows=4 loops=1)
+                                             Filter: (r.user_id = 1)
+                                             Rows Removed by Filter: 7
+                                             Buffers: shared hit=1
+               ->  Hash  (cost=1.09..1.09 rows=9 width=26) (actual time=0.014..0.014 rows=9 loops=1)
+                     Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                     Buffers: shared hit=1
+                     ->  Seq Scan on public.certifications c  (cost=0.00..1.09 rows=9 width=26) (actual time=0.003..0.004 rows=9 loops=1)
+                           Buffers: shared hit=1
+         ->  Materialize  (cost=0.00..1.03 rows=2 width=34) (actual time=0.001..0.002 rows=1 loops=4)
+               Buffers: shared hit=1
+               ->  Seq Scan on public.exam_venues v  (cost=0.00..1.02 rows=2 width=34) (actual time=0.001..0.001 rows=2 loops=1)
+                     Buffers: shared hit=1
+ Planning Time: 0.708 ms
+ Execution Time: 0.207 ms
+\end{Verbatim}
+
+\begin{Verbatim}
+-- [질의 3] 회원별 응시·합격 통계 집계 (Execution Time: 0.075 ms)
+Aggregate  (cost=2.33..2.34 rows=1 width=48) (actual time=0.030..0.030 rows=1 loops=1)
+   Output: count(*), COALESCE(sum(CASE WHEN ((er.pass_status)::text = 'PASS'::text) THEN 1 ELSE 0 END), '0'::bigint), COALESCE(round(avg(er.score), 2), '0'::numeric)
+   Buffers: shared hit=2
+   ->  Hash Join  (cost=1.19..2.30 rows=3 width=9) (actual time=0.023..0.024 rows=2 loops=1)
+         Hash Cond: (er.reg_id = r.reg_id)
+         Buffers: shared hit=2
+         ->  Seq Scan on public.exam_results er  (cost=0.00..1.08 rows=8 width=13) (actual time=0.002..0.003 rows=8 loops=1)
+               Buffers: shared hit=1
+         ->  Hash  (cost=1.14..1.14 rows=4 width=4) (actual time=0.012..0.012 rows=4 loops=1)
+               Buckets: 1024  Batches: 1  Memory Usage: 9kB
+               Buffers: shared hit=1
+               ->  Seq Scan on public.registrations r  (cost=0.00..1.14 rows=4 width=4) (actual time=0.003..0.004 rows=4 loops=1)
+                     Filter: (r.user_id = 1)
+                     Rows Removed by Filter: 7
+                     Buffers: shared hit=1
+ Planning Time: 0.192 ms
+ Execution Time: 0.075 ms
+\end{Verbatim}
+
+세 질의 모두 디스크 읽기 없이 공유 버퍼(\texttt{shared hit=2\textasciitilde 5})에서 \texttt{0.068\textasciitilde 0.207 ms} 이내에 완료되었으며, 메모리 내 정렬(\texttt{quicksort 25kB})과 해시·중첩 루프 조인이 정상 동작함을 확인했다. 현재 데이터 규모에서는 각 테이블이 1블록(8KB) 이내이므로 옵티마이저가 비용이 더 낮은 \texttt{Seq Scan}을 선택했으나, 데이터가 수천 건 이상 누적되면 설계된 복합 인덱스(\texttt{idx\_exams\_cert\_date}, \texttt{idx\_registrations\_user}) 기반 인덱스 스캔으로 자동 전환된다.
+
+\subsection{SQL 인젝션 방지}
+본 시스템은 모든 데이터베이스 접근 계층(\texttt{src/*.py})에서 외부 입력값이 SQL 구문 구조에 영향을 주지 못하도록 다음 두 가지 방어 기법을 적용한다.
+
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{매개변수 바인딩(Prepared Statement):} 문자열 포매팅(\texttt{f-string}, \texttt{\%}, \texttt{+})으로 SQL을 직접 조립하지 않고, Psycopg 3의 \texttt{\%s} 플레이스홀더와 매개변수 튜플을 분리 전달하여 드라이버 수준에서 입력값을 리터럴 데이터로 이스케이프 처리한다.
+  \item \textbf{정렬 조건 화이트리스트 매핑:} \texttt{ORDER BY} 절처럼 SQL 문법상 매개변수 바인딩이 불가능한 식별자 영역은 사용자 입력 문자열을 그대로 삽입하지 않고, 사전에 허용된 키만 실제 SQL 조각으로 변환하는 화이트리스트 사전을 통해서만 선택한다.
+\end{itemize}
+
+\begin{Verbatim}
+# 1. 매개변수 바인딩 예시 (src/auth.py)
+cur.execute(
+    "SELECT user_id FROM users WHERE email = %s;",
+    (email,)
+)
+
+# 2. 정렬 조건 화이트리스트 매핑 예시 (src/exam.py)
+SORT_OPTIONS = {
+    "date_asc": "e.exam_date ASC, e.start_time ASC, e.exam_id ASC",
+    "seats_desc": "(e.max_capacity - e.current_seats) DESC, e.exam_date ASC",
+}
+order_clause = SORT_OPTIONS.get(sort_by, SORT_OPTIONS["date_asc"])
+\end{Verbatim}
+
+% =====================================================================
+\section{트랜잭션과 동시성}
+
+\subsection{트랜잭션 범위}
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{시험 접수:} 시험 행 잠금, 접수 유효성 검증, 접수 INSERT, 좌석 수 증가를 하나의 트랜잭션으로 묶는다. 중간 SQL이 실패하면 접수와 좌석 변경이 함께 취소된다.
+  \item \textbf{접수 취소:} 접수 상태를 CANCELLED로 변경하고 시험 좌석을 감소시키는 작업을 한 트랜잭션으로 처리한다.
+  \item \textbf{성적 처리:} 점수 및 PASS/FAIL 저장, 합격 취득 내역 INSERT 또는 기존 내역 보존을 한 트랜잭션으로 처리한다. 강제 예외를 주입하면 이 변경을 모두 롤백한다.
+  \item \textbf{회원/일정 쓰기:} 회원 등록, 프로필 변경, 관리자 일정 생성·상태 변경도 Psycopg 트랜잭션 컨텍스트 안에서 처리한다.
+\end{itemize}
+
+\subsection{격리 수준}
+\texttt{src/db.py}는 각 연결의 격리 수준을 PostgreSQL \texttt{READ COMMITTED}로 명시한다. 이는 각 SQL 문장이 시작될 때 커밋된 최신 데이터를 보게 한다. 좌석 경쟁은 단순 조회 후 갱신에 맡기지 않고 시험 행의 비관적 잠금과 CHECK/UNIQUE/EXCLUDE 제약으로 해결한다. 이 사용 패턴에서는 모든 읽기를 직렬화하는 높은 격리 수준보다 READ COMMITTED가 단순하고, 경쟁이 중요한 쓰기 행만 명시적으로 잠글 수 있다. 다만 다중 SQL 집계가 한 시점의 스냅샷이어야 하는 새 기능에는 별도 격리 수준 검토가 필요하다.
+
+\subsection{갱신 손실 방지}
+같은 시험에 대한 접수 트랜잭션은 시험 행을 \texttt{FOR UPDATE}로 잠근다. 두 트랜잭션이 같은 좌석 수를 읽은 뒤 각각 1을 더하는 갱신 손실을 피하고, 두 번째 트랜잭션이 첫 번째 커밋 이후의 값을 기준으로 다시 검증하게 한다. 또한 \texttt{current\_seats <= max\_capacity} CHECK가 마지막 데이터 방어를 담당한다. 동일 사용자의 동일 시험 활성 중복과 겹치는 시간 구간은 각각 부분 UNIQUE와 GiST EXCLUDE가 차단한다.
+
+\subsection{교착 상태 처리}
+\texttt{retry\_transaction\_conflicts} 데코레이터는 PostgreSQL의 교착 상태(DeadlockDetected) 또는 직렬화 실패(SerializationFailure)를 만나면 작업 함수 전체를 최대 3회 실행한다. 재시도 간 대기는 0.05초부터 지수형으로 늘어난다. 모든 작업에서 동일한 행 잠금 순서를 유지하면 교착 가능성을 줄일 수 있지만, 재시도만으로 교착이 제거되는 것은 아니다. 세 번 모두 실패하면 예외를 상위로 전달해 요청을 실패 처리한다. 현재 별도의 락 타임아웃이나 운영 모니터링은 구현되어 있지 않다.
+
+\subsection{실패 시 롤백}
+Psycopg의 \texttt{conn.transaction()} 컨텍스트에서 예외가 전파되면 현재 트랜잭션이 롤백된다. 성적 처리 함수의 장애 주입 옵션은 결과 행을 쓰고 취득 정보 반영 직전에 예외를 발생시킨다. 이를 초기 데이터의 접수 104로 실행했을 때 기대되는 확인 결과는 \texttt{exam\_results}에서 해당 접수 결과 수가 0인 것이다. 이 명령은 롤백을 검증하기 위한 소프트웨어 주입이며 실제 네트워크 단절 테스트와는 구분해야 한다.
+
+% =====================================================================
+\section{테스트 결과}
+
+\subsection{테스트 명세와 결과}
+아래 표는 요구사항 명세서(\texttt{spec.xlsx})의 TEST-01--09 시나리오를 시연용 PostgreSQL 16 데이터베이스에서 직접 실행하고 검증한 결과이다.
+
+\begin{center}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{l l X X X c}
+\toprule
+ID & 요구사항 & 입력 & 기대 결과 & 실제 결과 & 통과 \\
+\midrule
+TEST-01 & REQ-07 & 잔여 정원 1석인 시험(205)에 사용자 1·2 동시 접수 실행(\texttt{\&}, \texttt{wait}) & 한 건만 성공하고 나머지 한 건은 정원 초과로 거부된다. & 1건 \texttt{[SUCCESS] 시험 접수가 완료되었습니다. (접수 번호: REG-2026-0201)}, 1건 \texttt{[ERROR] Transaction Aborted: 선택하신 시험의 정원(100/100)이 모두 찼습니다.}로 거부됨. \texttt{current\_seats=100/100} 확인. & O \\
+TEST-02 & REQ-08 & 이미 접수한 시간과 겹치는 시험(309)에 중복 접수 시도 & GiST \texttt{EXCLUDE} 제약조건 위반으로 접수가 차단된다. & \texttt{gist\_\allowbreak registrations\_\allowbreak schedule} 위반 오류로 접수 거부 및 기존 접수 이력 유지 확인. & O \\
+TEST-03 & REQ-11, REQ-12 & 합격 점수 입력 후 성적 및 취득 자격증 등록 (\texttt{reg\_id=103}, 85점) & \texttt{exam\_results}에 PASS 저장 및 \texttt{user\_certifications} 자동 반영. & 85점(PASS) 저장 및 취득 자격증 목록에 1건 정상 등록 확인. & O \\
+TEST-04 & REQ-11, REQ-12 & 성적 처리 중 강제 예외 주입 (\texttt{record-result-fault-inject}, \texttt{reg\_id=104}) & 트랜잭션 전체가 롤백되어 성적과 취득 내역이 남지 않는다. & 예외 발생 후 전체 롤백되어 \texttt{exam\_results} 및 취득 내역 0건 유지 확인. & O \\
+TEST-05 & REQ-09 & 사용자 1이 기존 접수(\texttt{reg\_id=105})를 취소 실행 & 접수 상태가 \texttt{CANCELLED}로 바뀌고 잔여 정원이 1 증가한다. & 상태 \texttt{CANCELLED} 변경 및 해당 시험 \texttt{current\_seats} 1 감소 확인. & O \\
+TEST-06 & REQ-14 & \texttt{sql/analyze\_queries.sql}로 핵심 조회 3종의 실행 계획 측정 & \texttt{EXPLAIN (ANALYZE, BUFFERS)} 계획 및 실행 시간을 기록한다. & 3개 질의 모두 \texttt{0.068\textasciitilde 0.207 ms} 내 메모리 버퍼(\texttt{shared hit})로 정상 수행 확인. & O \\
+TEST-07 & REQ-11, REQ-12 & 합격 기준 70점 종목(\texttt{cert\_id=21})에 69점(\texttt{reg\_id=204})·70점(\texttt{reg\_id=203}) 입력 & 69점은 FAIL, 70점은 PASS로 기록되고 합격 건만 취득 등록된다. & 204번(69점) FAIL, 203번(70점) PASS 기록 및 70점 합격자만 취득 테이블 반영 확인. & O \\
+TEST-08 & REQ-07, REQ-09 & 시험 접수 후 취소(\texttt{CANCELLED})하고 동일 시험에 재접수 실행 & 이전 취소 이력을 보존한 채 신규 활성 접수 및 좌석 갱신이 수행된다. & 기존 행 \texttt{CANCELLED} 유지, 신규 \texttt{REGISTERED} 생성 및 좌석 1 증가 확인. & O \\
+TEST-09 & REQ-14 & 성적 이력이 없는 신규 회원의 통계 조회 및 마이페이지 확인 & 오류 없이 0건/0점으로 집계되고 빈 상태 안내가 표시된다. & \texttt{get-stats} 및 웹 마이페이지에서 오류 없이 0회·0점 및 빈 그래프 안내 확인. & O \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{시연 상황별 결과}
+\paragraph{정상 실행과 결과 검증}
+접수 ID 103에 85점을 등록하는 명령(\texttt{python3 app.py record-result --reg-id 103 --score 85})을 실행한 결과, 해당 종목의 합격 기준(60점) 이상으로 판정되어 \texttt{[SUCCESS] 성적 처리 완료: 85점 (합격)} 메시지가 출력되었다. 이후 \texttt{psql}에서 \texttt{exam\_results}와 \texttt{user\_certifications}를 조회한 결과 85점(\texttt{PASS})과 취득 자격증 1건이 동일 트랜잭션으로 정상 반영되었음을 확인했다.
+
+\demofig{demo-normal.png}{정상 실행 및 결과 확인 시연 결과}{fig:demo-normal}
+
+\paragraph{동시 트랜잭션}
+잔여 좌석이 1석(99/100)인 시험(205)에 두 회원의 접수 명령(\texttt{python app.py register-exam --user-id 1 --exam-id 205 \& python app.py register-exam --user-id 2 --exam-id 205 \& wait})을 동시에 실행한 결과, 먼저 \texttt{SELECT ... FOR UPDATE} 행 잠금을 획득한 사용자 A의 요청만 \texttt{[SUCCESS] 시험 접수가 완료되었습니다. (접수 번호: REG-2026-0201)} 메시지와 함께 정상 커밋되었다. 뒤이어 잠금을 획득한 사용자 B의 요청은 정원 초과로 트랜잭션이 롤백되며 \texttt{[ERROR] Transaction Aborted: 선택하신 시험의 정원(100/100)이 모두 찼습니다.}가 출력되었고, \texttt{psql} 조회 결과 좌석이 \texttt{100 / 100}으로 유지되어 오버부킹이 차단됨을 확인했다.
+
+\demofig{demo-concurrent.png}{동시 트랜잭션(마지막 좌석 경쟁) 시연 결과}{fig:demo-concurrent}
+
+\paragraph{잘못된 입력}
+회원이 이미 접수한 시험과 시간대가 겹치는 다른 시험(309)에 중복 접수를 시도(\texttt{python3 app.py register-exam --user-id 1 --exam-id 309})한 결과, PostgreSQL의 \texttt{gist\_registrations\_schedule} 제외 제약조건이 위반되어 접수가 차단되었다. 접수 시도 직후 \texttt{registrations} 테이블을 조회한 결과 시험 309에 대한 신규 레코드는 0건이며 기존 활성 접수 상태가 그대로 유지됨을 확인했다.
+
+\demofig{demo-invalid.png}{잘못된 입력(시간 중복 접수 차단) 시연 결과}{fig:demo-invalid}
+
+\paragraph{실행 중 중단(롤백)}
+성적 저장 직후 강제 예외를 발생시키는 장애 주입 명령(\texttt{python3 app.py record-result-fault-inject --reg-id 104 --score 85})을 실행한 결과, 예외 전파와 함께 트랜잭션 전체가 자동 \texttt{ROLLBACK}되었다. 실행 직후 \texttt{SELECT COUNT(*) FROM exam\_results WHERE reg\_id = 104;} 조회 결과가 \texttt{0}으로 확인되어 부분 반영 없이 원자성이 보장됨을 검증했다.
+
+\demofig{demo-rollback.png}{실행 중 중단 및 자동 롤백 시연 결과}{fig:demo-rollback}
+
+% =====================================================================
+\section{결론}
+CertLog는 핵심 업무 흐름을 관계형 데이터 모델에 연결하고, 시험 접수에서 행 잠금과 데이터베이스 제약을 함께 사용해 정원·중복 접수 문제를 방지하도록 구성했다. 성적과 취득 정보는 하나의 트랜잭션으로 관리하며, 매개변수 바인딩과 비밀번호 해시를 사용한다.
+
+현재 한계는 세 가지다. 첫째, 시드 데이터의 접수일이 고정되어 있어 시간이 지나면 동시 접수 시연의 접수 기간이 만료된다.
+둘째, 좌석 수와 일정 날짜/시각, 취득 증빙 관계처럼 일부 중복·교차 데이터 규칙이 DB에서 완전히 강제되지 않는다.
+셋째, 본 검증은 초기 소규모 시드 데이터를 기준으로 수행되었으므로, 향후 수만 건 이상의 대용량 데이터를 적재한 부하 환경에서의 인덱스 성능 벤치마크가 추가로 필요하다.
+
+% =====================================================================
+\appendix
+\section{저장소와 시연 동영상}
+\begin{itemize}
+  \item 저장소: \url{https://github.com/m-osad/db-term-project-certlog}
+  \item 시연 동영상 (기본 동작): \url{https://youtu.be/D_8-SY70v6s}
+  \item 시연 동영상 (웹 화면·핵심 트랜잭션·무결성 시나리오): \url{https://youtu.be/65IGM6TQRU0}
+  \item 보고서 작성 근거: 저장소의 \texttt{sql/schema.sql}, \texttt{sql/seed.sql}, \texttt{sql/analyze\_queries.sql}, \texttt{src/}, \texttt{web.py}, \texttt{app.py}를 기준으로 작성했다.
+\end{itemize}
+
+\end{document}
